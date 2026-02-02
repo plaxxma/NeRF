@@ -165,7 +165,7 @@ def train_one_epoch(
             cfg.renderer.num_samples_coarse,
             cfg.renderer.project_to_ndc,
         )
-        coarse_loss = loss_func(pixel_gt[pixel_indices, ...].to(coarse_pred), coarse_pred)
+        coarse_loss = loss_func(pixel_gt[pixel_indices.cpu(), ...].to(coarse_pred), coarse_pred)
         loss += coarse_loss
         if "coarse_loss" not in loss_dict:
             loss_dict["coarse_loss"] = coarse_loss.item()
@@ -185,7 +185,7 @@ def train_one_epoch(
                 prev_t_samples=coarse_t_samples.detach(),
             )
 
-            fine_loss = loss_func(pixel_gt[pixel_indices, ...].to(fine_pred), fine_pred)
+            fine_loss = loss_func(pixel_gt[pixel_indices.cpu(), ...].to(fine_pred), fine_pred)
             loss += fine_loss
             if "fine_loss" not in loss_dict:
                 loss_dict["fine_loss"] = fine_loss.item()

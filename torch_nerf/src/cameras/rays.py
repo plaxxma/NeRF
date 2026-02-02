@@ -77,7 +77,23 @@ class RaySamples:
             coords: Coordinates of points sampled along rays in the ray bundle.
         """
         # TODO
-        raise NotImplementedError("Task 2")
+        # Task 2-1: Implement ray equation r(t) = o + t * d
+        # origins: [num_ray, 3]
+        # directions: [num_ray, 3]
+        # t_samples: [num_ray, num_sample]
+        # output: [num_ray, num_sample, 3]
+        
+        origins = self.ray_bundle.origins  # [num_ray, 3]
+        directions = self.ray_bundle.directions  # [num_ray, 3]
+        t_samples = self.t_samples  # [num_ray, num_sample]
+        
+        # Broadcasting: o[:, None, :] + t[..., None] * d[:, None, :]
+        # origins[:, None, :] -> [num_ray, 1, 3]
+        # t_samples[..., None] -> [num_ray, num_sample, 1]
+        # directions[:, None, :] -> [num_ray, 1, 3]
+        coords = origins[:, None, :] + t_samples[..., None] * directions[:, None, :]
+        
+        return coords
 
     @jaxtyped
     @typechecked

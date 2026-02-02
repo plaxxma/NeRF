@@ -35,7 +35,49 @@ class NeRF(nn.Module):
         super().__init__()
 
         # TODO
-        raise NotImplementedError("Task 1")
+        # Task 1: Implement NeRF MLP architecture
+        # Network structure from paper:
+        # - 8 FC layers for position encoding (with skip connection at layer 4)
+        # - 1 FC layer for density (sigma) head
+        # - Additional layers for view direction and RGB output
+        
+        self.pos_dim = pos_dim
+        self.view_dir_dim = view_dir_dim
+        self.feat_dim = feat_dim
+        
+        # Position encoding branch (8 layers with skip at layer 4)
+        # Layer 0: input -> feat_dim
+        self.fc_pos_0 = nn.Linear(pos_dim, feat_dim)
+        
+        # Layers 1-3: feat_dim -> feat_dim
+        self.fc_pos_1 = nn.Linear(feat_dim, feat_dim)
+        self.fc_pos_2 = nn.Linear(feat_dim, feat_dim)
+        self.fc_pos_3 = nn.Linear(feat_dim, feat_dim)
+        
+        # Layer 4: feat_dim + pos_dim (skip connection) -> feat_dim
+        self.fc_pos_4 = nn.Linear(feat_dim + pos_dim, feat_dim)
+        
+        # Layers 5-7: feat_dim -> feat_dim
+        self.fc_pos_5 = nn.Linear(feat_dim, feat_dim)
+        self.fc_pos_6 = nn.Linear(feat_dim, feat_dim)
+        self.fc_pos_7 = nn.Linear(feat_dim, feat_dim)
+        
+        # Density head (sigma) - position only, no view direction
+        self.fc_sigma = nn.Linear(feat_dim, 1)
+        
+        # Feature layer before combining with view direction
+        self.fc_feat = nn.Linear(feat_dim, feat_dim)
+        
+        # View direction branch
+        # Combine feature with view direction encoding
+        self.fc_view = nn.Linear(feat_dim + view_dir_dim, feat_dim // 2)
+        
+        # RGB head
+        self.fc_rgb = nn.Linear(feat_dim // 2, 3)
+        
+        # Activation functions
+        self.relu = nn.ReLU()
+        self.sigmoid = nn.Sigmoid()
 
     @jaxtyped
     @typechecked
@@ -60,4 +102,35 @@ class NeRF(nn.Module):
         """
 
         # TODO
-        raise NotImplementedError("Task 1")
+        # Task 1: Implement forward pass
+        # Position encoding branch (8 layers with skip connection at layer 4)
+        
+        # Layers 0-3
+        h = self.relu(self.fc_pos_0(pos))
+        h = self.relu(self.fc_pos_1(h))
+        h = self.relu(self.fc_pos_2(h))
+        h = self.relu(self.fc_pos_3(h))
+        
+        # Layer 4 with skip connection: concatenate original position encoding
+        h = torch.cat([h, pos], dim=-1)
+        h = self.relu(self.fc_pos_4(h))
+        
+        # Layers 5-7
+        h = self.relu(self.fc_pos_5(h))
+        h = self.relu(self.fc_pos_6(h))
+        h = self.relu(self.fc_pos_7(h))
+        
+        # Density head (sigma) - ReLU activation to ensure sigma >= 0
+        sigma = self.relu(self.fc_sigma(h))  # [num_sample, 1]
+        
+        # Feature for RGB prediction
+        feat = self.fc_feat(h)
+        
+        # Combine feature with view direction encoding
+        h_view = torch.cat([feat, view_dir], dim=-1)
+        h_view = self.relu(self.fc_view(h_view))
+        
+        # RGB head - sigmoid activation to ensure RGB in [0, 1]
+        radiance = self.sigmoid(self.fc_rgb(h_view))  # [num_sample, 3]
+        
+        return sigma, radiance

@@ -65,7 +65,38 @@ class StratifiedSampler(RaySamplerBase):
 
         # TODO
         # HINT: Freely use the provided methods 'create_t_bins' and 'map_t_to_euclidean'
-        raise NotImplementedError("Task 2")
+        # Task 2-2: Implement stratified sampling
+        # t_i ~ U[t_n + (i-1)/N * (t_f - t_n), t_n + i/N * (t_f - t_n)]
+        
+        num_ray = len(ray_bundle)
+        device = ray_bundle.origins.device
+        
+        # All rays share the same near and far bounds
+        near = ray_bundle.nears.flatten()[0].item()
+        far = ray_bundle.fars.flatten()[0].item()
+        
+        # Create bin edges in [0, 1] space: [num_sample + 1]
+        # This creates N+1 edges for N bins
+        t_bins = self.create_t_bins(num_sample + 1, device)  # [num_sample + 1]
+        
+        # Get lower and upper bounds for each bin: [num_sample]
+        t_lower = t_bins[:-1]  # [num_sample]
+        t_upper = t_bins[1:]   # [num_sample]
+        
+        # Generate random offsets within each bin
+        # torch.rand_like creates random values in [0, 1]
+        rand = torch.rand_like(t_lower)  # [num_sample]
+        
+        # Interpolate within each bin: t_lower + rand * (t_upper - t_lower)
+        t_samples_01 = t_lower + rand * (t_upper - t_lower)  # [num_sample]
+        
+        # Map from [0, 1] to [near, far]
+        t_samples = self.map_t_to_euclidean(t_samples_01, near, far)  # [num_sample]
+        
+        # Expand to all rays: [num_ray, num_sample]
+        t_samples = t_samples.unsqueeze(0).expand(num_ray, num_sample)
+        
+        return t_samples
 
     @jaxtyped
     @typechecked
